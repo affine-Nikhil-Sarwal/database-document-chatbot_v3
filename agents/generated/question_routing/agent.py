@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 from config.settings import get_settings
 from integrations import azure_openai
@@ -63,6 +66,7 @@ def _build_decision(
                 "analysis_type": "Both-independent",
                 "rationale": rationale,
                 "refusal_reason": "permission_denied",
+                "selected_route": route,
             }
         }
 
@@ -79,6 +83,7 @@ def _build_decision(
             "analysis_type": analysis_map[route],
             "rationale": rationale,
             "refusal_reason": None,
+            "selected_route": route,
         }
     }
 
@@ -118,8 +123,13 @@ def execute(payload: dict[str, Any], *, dry_run: bool = False) -> dict[str, Any]
         raise PermissionDeniedError("Access denied for this analyst session")
 
     if dry_run:
-        return _heuristic_route(user_question, session_context)
-    return _llm_route(user_question, session_context)
+        result = _heuristic_route(user_question, session_context)
+    else:
+        result = _llm_route(user_question, session_context)
+
+    selected_route = result["routing_decision"]["selected_route"]
+    logger.info("Question intent router selected route: %s", selected_route)
+    return result
 
 
 run = execute

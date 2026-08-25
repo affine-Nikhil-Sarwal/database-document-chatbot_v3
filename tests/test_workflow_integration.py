@@ -64,6 +64,7 @@ def test_routing_heuristic_dry_run():
     decision = out["routing_decision"]
     assert decision["run_document"] is True
     assert decision["analysis_type"] == "Semantic-based"
+    assert decision["selected_route"] == "document_only"
 
 
 def test_reconciliation_with_fixture_evidence():
@@ -183,6 +184,27 @@ def test_full_pipeline_dry_run():
     )
     assert "natural_language_answers" in result
     assert result["approved_answer_or_refusal_payload"]["status"] == "refused"
+    assert result["selected_route"] == "both"
+    assert result["routing_decision"]["selected_route"] == "both"
+
+
+def test_routing_logs_selected_route(caplog):
+    import logging
+
+    from agents.generated.question_routing.agent import execute
+
+    with caplog.at_level(logging.INFO):
+        execute(
+            {
+                "user_question": "What is total revenue in the database?",
+                "session_context": {"allowed_document_ids": ["*"], "allowed_tables": ["*"]},
+            },
+            dry_run=True,
+        )
+    assert any(
+        "Question intent router selected route: sql_only" in record.message
+        for record in caplog.records
+    )
 
 
 def test_http_chat_and_health():
