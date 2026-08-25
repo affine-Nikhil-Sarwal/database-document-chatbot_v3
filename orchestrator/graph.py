@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import json
+import logging
 import os
 from importlib import import_module
 from pathlib import Path
@@ -14,6 +15,7 @@ from config.settings import ConfigurationError, get_settings
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _DRY_RUN = False
+logger = logging.getLogger(__name__)
 
 
 def set_dry_run(enabled: bool) -> None:
@@ -155,6 +157,8 @@ def run_full_pipeline(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         dry_run=dry_run,
     )
     routing_decision = routing_out["routing_decision"]
+    selected_route = routing_decision.get("selected_route")
+    logger.info("Workflow routed question to: %s", selected_route)
 
     if routing_decision.get("refusal_reason") == "permission_denied":
         gate_out = _run_build(
@@ -176,6 +180,7 @@ def run_full_pipeline(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         return {
             "natural_language_answers": delivery_out["natural_language_answers"],
             "routing_decision": routing_decision,
+            "selected_route": selected_route,
             "approved_answer_or_refusal_payload": gate_out["approved_answer_or_refusal_payload"],
         }
 
@@ -225,6 +230,7 @@ def run_full_pipeline(payload: dict[str, Any] | None = None) -> dict[str, Any]:
     return {
         "natural_language_answers": delivery_out["natural_language_answers"],
         "routing_decision": routing_decision,
+        "selected_route": selected_route,
         "normalized_cross_source_evidence_set": recon_out["normalized_cross_source_evidence_set"],
         "approved_answer_or_refusal_payload": gate_out["approved_answer_or_refusal_payload"],
         "evidence_plus_conflict_annotations": conflict_out["evidence_plus_conflict_annotations"],
